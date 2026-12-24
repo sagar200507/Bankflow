@@ -13,9 +13,46 @@ const logger = require('../utils/logger');
 
 // We do not fail on startup if key is missing, only when the feature is used
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'MISSING_KEY');
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-3.5-flash';
+const FALLBACK_MODELS = [MODEL, 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
+const TRANSIENT_STATUS_CODES = new Set([404, 429, 503]);
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isTransientError = (error) =>
+  TRANSIENT_STATUS_CODES.has(error?.status) ||
+  /\b(404|429|503)\b/.test(error?.message || '');
 
 const LLMService = {
+  /**
+   * Call Gemini with automatic model fallback on transient 429/503 errors.
+   */
+  async _generateWithFallback({ systemInstruction, contents, generationConfig }) {
+    let lastError;
+
+    for (let i = 0; i < FALLBACK_MODELS.length; i++) {
+      const modelName = FALLBACK_MODELS[i];
+      try {
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          systemInstruction,
+        });
+        const result = await model.generateContent({ contents, generationConfig });
+        return result.response.text();
+      } catch (error) {
+        lastError = error;
+        const hasMoreModels = i < FALLBACK_MODELS.length - 1;
+        if (!hasMoreModels || !isTransientError(error)) {
+          throw error;
+        }
+        logger.warn(`Gemini model ${modelName} returned transient error (${error.status || error.message}); falling back to ${FALLBACK_MODELS[i + 1]}`);
+        await delay(400);
+      }
+    }
+
+    throw lastError;
+  },
+
   /**
    * Generate an initial explanation for a flagged transaction.
    * 
@@ -23,30 +60,22 @@ const LLMService = {
    * @returns {string} Markdown explanation
    */
   async generateExplanation(context) {
-    const key = process.env.GEMINI_API_KEY || '';
-    logger.info(`[DEBUG] GEMINI_API_KEY present: ${!!key}, first 6 chars: ${key.substring(0, 6)}`);
-
     if (!process.env.GEMINI_API_KEY) {
       logger.warn('GEMINI_API_KEY is missing. Using graceful fallback.');
       return this._buildFallbackExplanation(context);
     }
 
     try {
-      const model = genAI.getGenerativeModel({ 
-        model: MODEL, 
-        systemInstruction: FRAUD_EXPLANATION_SYSTEM_PROMPT 
-      });
       const prompt = `Explain why this transaction was flagged based ONLY on this context:\n\n${JSON.stringify(context, null, 2)}`;
-      
-      const result = await model.generateContent({
+
+      return await this._generateWithFallback({
+        systemInstruction: FRAUD_EXPLANATION_SYSTEM_PROMPT,
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 500,
-        }
+          maxOutputTokens: 1500,
+        },
       });
-
-      return result.response.text();
     } catch (error) {
       logger.error('LLM API Error during generateExplanation', { 
         message: error.message,
@@ -74,11 +103,6 @@ const LLMService = {
     }
 
     try {
-      const model = genAI.getGenerativeModel({ 
-        model: MODEL, 
-        systemInstruction: FRAUD_FOLLOWUP_SYSTEM_PROMPT 
-      });
-
       const contents = [
         {
           role: 'user',
@@ -99,15 +123,14 @@ const LLMService = {
       // Append new question
       contents.push({ role: 'user', parts: [{ text: newQuestion }] });
 
-      const result = await model.generateContent({
+      return await this._generateWithFallback({
+        systemInstruction: FRAUD_FOLLOWUP_SYSTEM_PROMPT,
         contents,
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 300,
-        }
+          maxOutputTokens: 1200,
+        },
       });
-
-      return result.response.text();
     } catch (error) {
       logger.error('LLM API Error during generateFollowUp', { 
         message: error.message,

@@ -106,7 +106,7 @@
 }
 
 .fraud-chat-message.user .fraud-avatar {
-  background: var(--accent-primary);
+  background: var(--indigo, #4338CA);
   color: white;
 }
 
@@ -121,7 +121,7 @@
 }
 
 .fraud-chat-message.user .fraud-markdown {
-  background: var(--accent-primary);
+  background: var(--indigo, #4338CA);
   color: white;
   border: none;
 }
@@ -169,7 +169,7 @@
 }
 
 .fraud-explanation-input input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--indigo, #4338CA);
 }
 
 .fraud-explanation-input input:disabled {
@@ -178,7 +178,7 @@
 }
 
 .fraud-explanation-input button {
-  background: var(--accent-primary);
+  background: var(--indigo, #4338CA);
   color: white;
   border: none;
   border-radius: 6px;

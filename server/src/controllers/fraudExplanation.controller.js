@@ -6,11 +6,29 @@
  * ═══════════════════════════════════════════════════════════════
  */
 const FraudExplanationService = require('../services/fraudExplanation.service');
+const TransactionService = require('../services/transaction.service');
+const TransactionModel = require('../models/transaction.model');
 const { LLMService, MODEL } = require('../services/llm.service');
 const FraudModel = require('../models/fraud.model');
+const { ROLES } = require('../utils/constants');
 const { successResponse } = require('../utils/response');
 const logger = require('../utils/logger');
 const ApiError = require('../utils/ApiError');
+
+/**
+ * Verify the requesting user owns the transaction or has admin/auditor role.
+ */
+async function assertTransactionAccess(transactionId, user) {
+  if (user.role === ROLES.ADMIN || user.role === ROLES.AUDITOR) {
+    const transaction = await TransactionModel.findById(transactionId);
+    if (!transaction) {
+      throw ApiError.notFound('Transaction not found');
+    }
+    return;
+  }
+
+  await TransactionService.getTransactionById(transactionId, user.id);
+}
 
 const FraudExplanationController = {
   /**
@@ -19,6 +37,7 @@ const FraudExplanationController = {
   async getExplanation(req, res, next) {
     try {
       const transactionId = req.params.id;
+      await assertTransactionAccess(transactionId, req.user);
 
       // 1. Check DB cache first
       let explanationRecord = await FraudModel.getExplanationByTransactionId(transactionId);
@@ -82,6 +101,8 @@ const FraudExplanationController = {
         return next(ApiError.badRequest('Question is required'));
       }
 
+      await assertTransactionAccess(transactionId, req.user);
+
       // 1. Retrieve the ground-truth context
       const context = await FraudExplanationService.buildContext(transactionId);
 
@@ -111,6 +132,9 @@ const FraudExplanationController = {
       });
 
     } catch (error) {
+      if (error.message === 'Transaction has no fraud flags') {
+        return next(ApiError.badRequest(error.message));
+      }
       next(error);
     }
   }

@@ -35,6 +35,7 @@ const MIGRATION_FILES = [
   '007_audit_logs.sql',
   '008_indexes.sql',
   '009_fraud_explanations.sql',
+  '009_fraud_explanation_turns_model.sql',
   '010_ledger_entries.sql',
 ];
 
