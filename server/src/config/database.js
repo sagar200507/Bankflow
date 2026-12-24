@@ -18,24 +18,37 @@ const { Pool } = require('pg');
 const config = require('./index');
 const logger = require('../utils/logger');
 
-const pool = new Pool({
-  host: config.db.host,
-  port: config.db.port,
-  database: config.db.database,
-  user: config.db.user,
-  password: config.db.password,
-  min: config.db.poolMin,
-  max: config.db.poolMax,
+const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
-  // Neon PostgreSQL requires SSL in production
-  ssl:
-    config.nodeEnv === 'production'
-      ? { rejectUnauthorized: false }
-      : false,
+const pool = new Pool(
+  connectionString
+    ? {
+        connectionString,
+        min: config.db.poolMin,
+        max: config.db.poolMax,
+        ssl: { rejectUnauthorized: false },
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 5000,
+      }
+    : {
+        host: config.db.host,
+        port: config.db.port,
+        database: config.db.database,
+        user: config.db.user,
+        password: config.db.password,
+        min: config.db.poolMin,
+        max: config.db.poolMax,
 
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
-});
+        // Neon PostgreSQL requires SSL in production
+        ssl:
+          config.nodeEnv === 'production'
+            ? { rejectUnauthorized: false }
+            : false,
+
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 5000,
+      }
+);
 
 // Log pool errors globally — a pool-level error means a connection
 // was lost unexpectedly (network blip, PG restart, etc.)

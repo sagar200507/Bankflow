@@ -18,6 +18,8 @@ const Redis = require('ioredis');
 const config = require('./index');
 const logger = require('../utils/logger');
 
+const redisUrl = process.env.REDIS_URL || process.env.UPSTASH_REDIS_URL;
+
 const redisOptions = {
   host: config.redis.host,
   port: config.redis.port,
@@ -28,6 +30,9 @@ const redisOptions = {
   maxRetriesPerRequest: 3,
 
   retryStrategy(times) {
+    if (config.nodeEnv === 'production' && !redisUrl && !process.env.REDIS_HOST) {
+      return null;
+    }
     const delay = Math.min(times * 50, 2000);
     logger.warn(`Redis reconnecting in ${delay}ms (attempt ${times})`);
     return delay;
@@ -36,7 +41,7 @@ const redisOptions = {
   lazyConnect: config.nodeEnv === 'production',
 };
 
-const redis = new Redis(redisOptions);
+const redis = redisUrl ? new Redis(redisUrl, { maxRetriesPerRequest: 3, lazyConnect: config.nodeEnv === 'production' }) : new Redis(redisOptions);
 
 redis.on('connect', () => {
   logger.info('✅ Redis connected');
