@@ -39,6 +39,7 @@ const analyticsRoutes = require('./routes/analytics.routes');
 const fraudRoutes = require('./routes/fraud.routes');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // ══════════════════════════════════════════════════════════════
 //  SECURITY MIDDLEWARE

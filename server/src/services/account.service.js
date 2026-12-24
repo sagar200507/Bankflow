@@ -206,20 +206,18 @@ const AccountService = {
         txnId: transaction.id,
       });
 
-      // ── Fire-and-forget fraud analysis ───────────────────
-      // Runs AFTER commit so fraud check failures don't
-      // affect the (already successful) deposit.
-      FraudDetectionService.analyzeTransaction({
-        transactionId: transaction.id,
-        userId,
-        amount,
-        type: 'deposit',
-        ipAddress,
-      }).catch((err) => logger.error('Fraud analysis failed (deposit)', { error: err.message }));
-
-      // ── Invalidate cache ───────────────────────────────────
-      CacheService.invalidateTransaction(userId, accountId)
-        .catch((err) => logger.error('Cache invalidation failed', { error: err.message }));
+      // ── Post-commit fraud analysis & cache invalidation ──
+      await Promise.allSettled([
+        FraudDetectionService.analyzeTransaction({
+          transactionId: transaction.id,
+          userId,
+          amount,
+          type: 'deposit',
+          ipAddress,
+        }).catch((err) => logger.error('Fraud analysis failed (deposit)', { error: err.message })),
+        CacheService.invalidateTransaction(userId, accountId)
+          .catch((err) => logger.error('Cache invalidation failed', { error: err.message })),
+      ]);
 
       return { account: updatedAccount, transaction };
     } catch (error) {
@@ -316,18 +314,18 @@ const AccountService = {
         txnId: transaction.id,
       });
 
-      // ── Fire-and-forget fraud analysis ───────────────────
-      FraudDetectionService.analyzeTransaction({
-        transactionId: transaction.id,
-        userId,
-        amount,
-        type: 'withdrawal',
-        ipAddress,
-      }).catch((err) => logger.error('Fraud analysis failed (withdrawal)', { error: err.message }));
-
-      // ── Invalidate cache ───────────────────────────────────
-      CacheService.invalidateTransaction(userId, accountId)
-        .catch((err) => logger.error('Cache invalidation failed', { error: err.message }));
+      // ── Post-commit fraud analysis & cache invalidation ──
+      await Promise.allSettled([
+        FraudDetectionService.analyzeTransaction({
+          transactionId: transaction.id,
+          userId,
+          amount,
+          type: 'withdrawal',
+          ipAddress,
+        }).catch((err) => logger.error('Fraud analysis failed (withdrawal)', { error: err.message })),
+        CacheService.invalidateTransaction(userId, accountId)
+          .catch((err) => logger.error('Cache invalidation failed', { error: err.message })),
+      ]);
 
       return { account: updatedAccount, transaction };
     } catch (error) {

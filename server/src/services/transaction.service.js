@@ -172,24 +172,22 @@ const TransactionService = {
         amount,
       });
 
-      // ── Fire-and-forget fraud analysis ───────────────────
-      // Transfers are the highest-risk operation, so all 4
-      // checks run: velocity, anomaly, geo, large-transaction.
-      FraudDetectionService.analyzeTransaction({
-        transactionId: transaction.id,
-        userId,
-        amount,
-        type: 'transfer',
-        ipAddress,
-      }).catch((err) => logger.error('Fraud analysis failed (transfer)', { error: err.message }));
-
-      // ── Invalidate cache for BOTH users ─────────────────
-      // Transfers affect two accounts — both users' dashboards,
-      // balances, and transaction histories are now stale.
-      CacheService.invalidateTransaction(
-        userId, fromAccountId,
-        toAccount.user_id, toAccountId
-      ).catch((err) => logger.error('Cache invalidation failed', { error: err.message }));
+      // ── Post-commit fraud analysis & cache invalidation ──
+      // Awaited via Promise.allSettled so serverless runtimes don't freeze
+      // before fraud_flags or Redis invalidation complete.
+      await Promise.allSettled([
+        FraudDetectionService.analyzeTransaction({
+          transactionId: transaction.id,
+          userId,
+          amount,
+          type: 'transfer',
+          ipAddress,
+        }).catch((err) => logger.error('Fraud analysis failed (transfer)', { error: err.message })),
+        CacheService.invalidateTransaction(
+          userId, fromAccountId,
+          toAccount.user_id, toAccountId
+        ).catch((err) => logger.error('Cache invalidation failed', { error: err.message })),
+      ]);
 
       return {
         transaction,

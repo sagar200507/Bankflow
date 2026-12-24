@@ -157,7 +157,7 @@ export default function AccountsPage() {
         <div className="recent-txns-section">
           <div className="recent-txns-header">
             <h2>Recent Transactions</h2>
-            <Link to="/dashboard/transactions" className="view-all-link">View all</Link>
+            <Link to="/transactions" className="view-all-link">View all</Link>
           </div>
           <div className="recent-txns-card">
             {loadingTxns ? (
