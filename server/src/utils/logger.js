@@ -47,8 +47,8 @@ const logger = createLogger({
   exitOnError: false,
 });
 
-// ── In production, also write errors to a file ──
-if (config.nodeEnv === 'production') {
+// ── In production (non-serverless), also write errors to a file ──
+if (config.nodeEnv === 'production' && !process.env.VERCEL) {
   logger.add(
     new transports.File({
       filename: 'logs/error.log',
