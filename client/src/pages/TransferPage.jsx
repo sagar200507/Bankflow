@@ -136,7 +136,7 @@ export default function TransferPage() {
                 {result?.transaction?.reference_number && <p className="success-ref">Ref: {result.transaction.reference_number}</p>}
                 
                 <div className="success-actions" style={{ display: 'flex', gap: '12px', marginTop: '24px', width: '100%' }}>
-                  <button className="btn-secondary" onClick={() => generateReceipt(result.transaction, `${selectedFrom?.account_type} · ${formatAccountNumber(selectedFrom?.account_number)}`, form.toAccountId)} style={{ flex: 1 }}>
+                  <button className="btn-secondary" onClick={() => generateReceipt(result.transaction, `${selectedFrom?.account_type} · ${formatAccountNumber(selectedFrom?.account_number)}`, result?.transaction?.to_account_number ? formatAccountNumber(result.transaction.to_account_number) : form.toAccountId)} style={{ flex: 1 }}>
                     <Download size={18} />
                     <span>Receipt</span>
                   </button>

@@ -69,10 +69,16 @@ const TransactionModel = {
     const { rows } = await pool.query(
       `SELECT t.*,
               fa.account_number AS from_account_number,
-              ta.account_number AS to_account_number
+              ta.account_number AS to_account_number,
+              fa.account_type AS from_account_type,
+              ta.account_type AS to_account_type,
+              fu.first_name || ' ' || fu.last_name AS from_user_name,
+              tu.first_name || ' ' || tu.last_name AS to_user_name
        FROM transactions t
        LEFT JOIN accounts fa ON t.from_account_id = fa.id
        LEFT JOIN accounts ta ON t.to_account_id = ta.id
+       LEFT JOIN users fu ON fa.user_id = fu.id
+       LEFT JOIN users tu ON ta.user_id = tu.id
        WHERE t.id = $1`,
       [id]
     );
@@ -230,12 +236,14 @@ const TransactionModel = {
               ta.account_type AS to_account_type,
               fa.user_id AS from_user_id,
               ta.user_id AS to_user_id,
+              fu.first_name || ' ' || fu.last_name AS from_user_name,
               tu.first_name || ' ' || tu.last_name AS to_user_name
        FROM ledger_entries le
        JOIN transactions t ON le.transaction_id = t.id
        JOIN accounts a ON le.account_id = a.id
        LEFT JOIN accounts fa ON t.from_account_id = fa.id
        LEFT JOIN accounts ta ON t.to_account_id = ta.id
+       LEFT JOIN users fu ON fa.user_id = fu.id
        LEFT JOIN users tu ON ta.user_id = tu.id
        WHERE a.user_id = $1
        ORDER BY le.created_at DESC

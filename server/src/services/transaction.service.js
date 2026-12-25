@@ -25,6 +25,7 @@
  */
 const pool = require('../config/database');
 const AccountModel = require('../models/account.model');
+const UserModel = require('../models/user.model');
 const TransactionModel = require('../models/transaction.model');
 const LedgerEntryModel = require('../models/ledgerEntry.model');
 const FraudDetectionService = require('./fraud.service');
@@ -189,8 +190,23 @@ const TransactionService = {
         ).catch((err) => logger.error('Cache invalidation failed', { error: err.message })),
       ]);
 
+      const [fromUser, toUser] = await Promise.all([
+        UserModel.findById(userId),
+        toAccount.user_id === userId ? Promise.resolve(null) : UserModel.findById(toAccount.user_id),
+      ]);
+      const resolvedToUser = toAccount.user_id === userId ? fromUser : toUser;
+      const formatName = (u) => (u ? `${u.first_name || ''} ${u.last_name || ''}`.trim() : null);
+
       return {
-        transaction,
+        transaction: {
+          ...transaction,
+          from_account_number: fromAccount.account_number,
+          to_account_number: toAccount.account_number,
+          from_account_type: fromAccount.account_type,
+          to_account_type: toAccount.account_type,
+          from_user_name: formatName(fromUser),
+          to_user_name: formatName(resolvedToUser),
+        },
         fromAccount: updatedFrom,
         toAccount: updatedTo,
       };

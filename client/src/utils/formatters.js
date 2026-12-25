@@ -70,9 +70,17 @@ export const getTransactionDescription = (txn) => {
   
   if (actualType === 'transfer') {
     if (txn.entry_type === 'DEBIT') {
-      return `Transfer to ${formatAccountName(txn.to_account_type, txn.to_account_number)}`;
+      const target = txn.to_user_name?.trim()
+        ? `${txn.to_user_name.trim()} (${formatAccountName(txn.to_account_type, txn.to_account_number)})`
+        : formatAccountName(txn.to_account_type, txn.to_account_number);
+      return `Paid to ${target}`;
     } else if (txn.entry_type === 'CREDIT') {
-      return `Transfer from ${formatAccountName(txn.from_account_type, txn.from_account_number)}`;
+      const source = txn.from_user_name?.trim()
+        ? `${txn.from_user_name.trim()} (${formatAccountName(txn.from_account_type, txn.from_account_number)})`
+        : formatAccountName(txn.from_account_type, txn.from_account_number);
+      return `Received from ${source}`;
+    } else if (txn.to_user_name?.trim()) {
+      return `Paid to ${txn.to_user_name.trim()} (${formatAccountName(txn.to_account_type, txn.to_account_number)})`;
     }
   }
   

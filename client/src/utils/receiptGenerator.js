@@ -51,20 +51,29 @@ export const generateReceipt = (transaction, fromAccountDetails = null, toAccoun
   const amountStyle = getTransactionAmountStyling(transaction);
   const formattedAmount = `${amountStyle.prefix}${formatCurrency(Math.abs(transaction.amount))}`;
 
-  // Helper to mask account ID if full details aren't provided
-  const mask = (id) => id ? `XXXX XXXX ${id.slice(-4)}` : '-';
+  // Helper to mask account ID/number if full details aren't provided
+  const mask = (id) => id ? `XXXX XXXX ${String(id).slice(-4)}` : '-';
+  const txnType = (transaction.transaction_type || transaction.type || '').toUpperCase();
   
   // Build rows
   addRow('Reference Number', transaction.reference_number || transaction.id?.slice(0, 8));
   addRow('Date & Time', formatDateTime(transaction.created_at || new Date()));
-  addRow('Transaction Type', (transaction.type || '').toUpperCase());
+  addRow('Transaction Type', txnType);
   addRow('Status', (transaction.status || 'COMPLETED').toUpperCase());
-  
-  if (transaction.from_account_id) {
-    addRow('From Account', fromAccountDetails ? fromAccountDetails : mask(transaction.from_account_id));
+
+  if (transaction.from_user_name?.trim()) {
+    addRow('Sender Name', transaction.from_user_name.trim());
   }
-  if (transaction.to_account_id) {
-    addRow('To Account', toAccountDetails ? toAccountDetails : mask(transaction.to_account_id));
+  if (transaction.from_account_id || transaction.from_account_number) {
+    const fromNum = transaction.from_account_number || transaction.from_account_id;
+    addRow('From Account', fromAccountDetails ? fromAccountDetails : mask(fromNum));
+  }
+  if (transaction.to_user_name?.trim()) {
+    addRow('Receiver Name', transaction.to_user_name.trim());
+  }
+  if (transaction.to_account_id || transaction.to_account_number) {
+    const toNum = transaction.to_account_number || transaction.to_account_id;
+    addRow('To Account', toAccountDetails ? toAccountDetails : mask(toNum));
   }
   
   addRow('Amount', formattedAmount);
