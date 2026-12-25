@@ -128,6 +128,12 @@
   cursor: default;
 }
 
+@media (min-width: 768px) {
+  .topbar__link--mobile-only {
+    display: none;
+  }
+}
+
 /* ── Actions & User ──────────────────────────────────────────── */
 .topbar__actions {
   display: flex;

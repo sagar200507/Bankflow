@@ -42,6 +42,9 @@ function TopBar() {
           <NavLink to="/dashboard" end className={({ isActive }) => `topbar__link ${isActive ? 'active' : ''}`}>
             Dashboard
           </NavLink>
+          <NavLink to="/accounts" className={({ isActive }) => `topbar__link topbar__link--mobile-only ${isActive ? 'active' : ''}`}>
+            Accounts
+          </NavLink>
           <NavLink to="/transfer" className={({ isActive }) => `topbar__link ${isActive ? 'active' : ''}`}>
             Transfers
           </NavLink>
