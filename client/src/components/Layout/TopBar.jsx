@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogOut, Info } from 'lucide-react';
+import { LogOut, Info, ChevronDown, Wallet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import './TopBar.css';
 
@@ -12,12 +12,38 @@ function getInitials(user) {
   return name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
 }
 
+function getFullName(user) {
+  if (!user) return 'User';
+  const name = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+  return name || user.email || 'User';
+}
+
 function TopBar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [toast, setToast] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   const handleLogout = async () => {
+    setMenuOpen(false);
     await logout();
     navigate('/login');
   };
@@ -42,9 +68,6 @@ function TopBar() {
           <NavLink to="/dashboard" end className={({ isActive }) => `topbar__link ${isActive ? 'active' : ''}`}>
             Dashboard
           </NavLink>
-          <NavLink to="/accounts" className={({ isActive }) => `topbar__link topbar__link--mobile-only ${isActive ? 'active' : ''}`}>
-            Accounts
-          </NavLink>
           <NavLink to="/transfer" className={({ isActive }) => `topbar__link ${isActive ? 'active' : ''}`}>
             Transfers
           </NavLink>
@@ -56,19 +79,59 @@ function TopBar() {
           </a>
         </nav>
 
-        {/* Right: Actions & User */}
-        <div className="topbar__actions">
-          <Link to="/accounts" className="topbar__accounts-link">
-            Accounts
-          </Link>
-          
-          <div className="topbar__user">
+        {/* Right: Profile Dropdown */}
+        <div className="topbar__actions" ref={menuRef}>
+          <button
+            type="button"
+            className={`topbar__user-btn ${menuOpen ? 'open' : ''}`}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+          >
             <div className="topbar__avatar">{getInitials(user)}</div>
             <span className="topbar__name">{user?.first_name || 'User'}</span>
-            <button className="topbar__logout" onClick={handleLogout} title="Log out">
-              <LogOut size={16} />
-            </button>
-          </div>
+            <ChevronDown size={15} className="topbar__chevron" />
+          </button>
+
+          <AnimatePresence>
+            {menuOpen && (
+              <motion.div
+                className="topbar__dropdown"
+                role="menu"
+                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                transition={{ duration: 0.14 }}
+              >
+                <div className="topbar__dropdown-header">
+                  <div className="topbar__dropdown-name">{getFullName(user)}</div>
+                  {user?.email && <div className="topbar__dropdown-email">{user.email}</div>}
+                </div>
+
+                <div className="topbar__dropdown-divider" />
+
+                <Link
+                  to="/accounts"
+                  className="topbar__dropdown-item"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <Wallet size={16} />
+                  <span>Accounts</span>
+                </Link>
+
+                <button
+                  type="button"
+                  className="topbar__dropdown-item topbar__dropdown-item--danger"
+                  role="menuitem"
+                  onClick={handleLogout}
+                >
+                  <LogOut size={16} />
+                  <span>Log out</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
